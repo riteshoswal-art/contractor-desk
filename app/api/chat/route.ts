@@ -43,8 +43,10 @@ export async function POST(request: Request) {
   const messages = readMessages(body);
   if (!messages) return reply({ ok: false, error: "invalid" }, 400);
 
-  const apiKey = process.env.PINECONE_API_KEY;
-  const name = process.env.PINECONE_ASSISTANT_NAME;
+  // Trim stray spaces or quotes pasted into the hosting dashboard.
+  const clean = (v: string | undefined) => v?.trim().replace(/^["']|["']$/g, "").trim();
+  const apiKey = clean(process.env.PINECONE_API_KEY);
+  const name = clean(process.env.PINECONE_ASSISTANT_NAME);
   if (!apiKey || !name) {
     console.error("[chat] not_configured");
     return reply({ ok: false, error: "unavailable" }, 503);
@@ -60,8 +62,10 @@ export async function POST(request: Request) {
     }
     return reply({ ok: true, answer }, 200);
   } catch (error) {
-    const status = (error as { response?: { status?: number } }).response?.status;
-    console.error(`[chat] pinecone_failed${status ? ` status=${status}` : ""}`);
+    // The error's class name (e.g. PineconeAuthorizationError) says what went
+    // wrong without logging the key or what the visitor typed.
+    const kind = error instanceof Error ? error.name : "unknown";
+    console.error(`[chat] pinecone_failed kind=${kind}`);
     return reply({ ok: false, error: "unavailable" }, 502);
   }
 }
