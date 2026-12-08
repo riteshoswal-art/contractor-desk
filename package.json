@@ -10,11 +10,13 @@
     "sheet:setup": "node --import ./tests/register.mjs scripts/setup-sheet.mjs",
     "demo": "node scripts/demo.mjs",
     "demo:reset": "node scripts/demo-reset.mjs",
-    "test": "node --import ./tests/register.mjs --test \"tests/**/*.test.mjs\""
+    "test": "node --import ./tests/register.mjs --test \"tests/**/*.test.mjs\"",
+    "chatbot:upload": "node scripts/upload-knowledge.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.30.0",
     "@googleapis/sheets": "^18.1.1",
+    "@pinecone-database/pinecone": "^9.2.0",
     "next": "^16.4.6",
     "nodemailer": "^10.6.1",
     "react": "19.3.0",

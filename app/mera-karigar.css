@@ -184,3 +184,28 @@
   .mk-trade:hover { transform: none; }
 }
 }
+
+/* "Ask Mera Karigar" chat (app/ChatWidget.tsx): corner button and chat window */
+.mk-chat-launch { position: fixed; right: 20px; bottom: 20px; z-index: 50; display: inline-flex; align-items: center; gap: 10px; padding: 14px 20px; border: 0; border-radius: 999px; background: #1c1712; color: #fff; font: 600 0.92rem/1 var(--font-body); cursor: pointer; box-shadow: 0 14px 30px -12px rgba(28, 23, 18, 0.7); transition: transform 160ms ease; }
+.mk-chat-launch svg { color: var(--gold-1); }
+.mk-chat-launch:hover { transform: translateY(-2px); }
+.mk-chat { position: fixed; right: 20px; bottom: 20px; z-index: 50; width: min(380px, calc(100vw - 32px)); height: min(560px, calc(100vh - 40px)); display: flex; flex-direction: column; background: #fff; border-radius: 20px; overflow: hidden; box-shadow: 0 30px 70px -20px rgba(28, 23, 18, 0.55); border: 1px solid rgba(28, 23, 18, 0.08); }
+.mk-chat-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px; background: #1c1712; color: #fff; }
+.mk-chat-head strong { display: block; font-size: 0.98rem; }
+.mk-chat-head span { display: block; margin-top: 2px; font-size: 0.75rem; color: rgba(255, 255, 255, 0.62); }
+.mk-chat-close { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.08); color: #fff; cursor: pointer; }
+.mk-chat-close:hover { background: rgba(255, 255, 255, 0.16); }
+.mk-chat-x { transform: rotate(45deg); }
+.mk-chat-list { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; background: #faf7f2; }
+.mk-chat-msg { margin: 0; max-width: 85%; padding: 10px 13px; border-radius: 14px; font-size: 0.88rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mk-chat-msg.bot { align-self: flex-start; background: #fff; color: var(--ink); border: 1px solid rgba(28, 23, 18, 0.08); border-bottom-left-radius: 4px; }
+.mk-chat-msg.me { align-self: flex-end; background: #1c1712; color: #fff; border-bottom-right-radius: 4px; }
+.mk-chat-typing { color: #8a7f72; font-style: italic; }
+.mk-chat-form { display: flex; align-items: flex-end; gap: 8px; padding: 12px 12px 6px; border-top: 1px solid rgba(28, 23, 18, 0.08); }
+.mk-chat-form textarea { flex: 1; resize: none; min-height: 42px; max-height: 120px; padding: 11px 12px; border: 1px solid rgba(28, 23, 18, 0.18); border-radius: 12px; font: 400 0.88rem/1.4 var(--font-body); color: var(--ink); background: #fff; }
+.mk-chat-form textarea:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.06); }
+.mk-chat-send { min-height: 42px; padding: 0 16px; border: 0; border-radius: 12px; background: linear-gradient(180deg, var(--gold-1), var(--gold-2)); color: #2a2017; font: 600 0.88rem/1 var(--font-body); cursor: pointer; }
+.mk-chat-send[aria-busy="true"] { opacity: 0.6; cursor: progress; }
+.mk-chat-error { margin: 2px 14px 0; font-size: 0.78rem; color: #b3261e; }
+.mk-chat-note { margin: 4px 14px 12px; font-size: 0.72rem; color: #8a7f72; }
+@media (max-width: 480px) { .mk-chat-launch { right: 14px; bottom: 14px; } .mk-chat { right: 12px; bottom: 12px; } }

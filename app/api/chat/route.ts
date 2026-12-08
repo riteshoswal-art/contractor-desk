@@ -1,0 +1,67 @@
+import { Pinecone } from "@pinecone-database/pinecone";
+import { createRateLimiter, reply, sameOrigin } from "@/lib/http";
+
+const MAX_BODY_BYTES = 60_000;
+const MAX_MESSAGES = 12; // the last few turns are enough for follow-up questions
+const MAX_QUESTION_CHARS = 600; // what a visitor types
+const MAX_ANSWER_CHARS = 4_000; // earlier answers sent back as context
+const rateLimited = createRateLimiter(20, 10 * 60 * 1000); // 20 per 10 minutes
+
+type ChatMessage = { role: "user" | "assistant"; content: string };
+
+function readMessages(body: unknown): ChatMessage[] | null {
+  const list = (body as { messages?: unknown })?.messages;
+  if (!Array.isArray(list) || list.length === 0 || list.length > MAX_MESSAGES) return null;
+  const messages: ChatMessage[] = [];
+  for (const m of list) {
+    const role = (m as ChatMessage)?.role;
+    const content = (m as ChatMessage)?.content;
+    if ((role !== "user" && role !== "assistant") || typeof content !== "string") return null;
+    const text = content.trim();
+    if (!text || text.length > (role === "user" ? MAX_QUESTION_CHARS : MAX_ANSWER_CHARS)) return null;
+    messages.push({ role, content: text });
+  }
+  return messages.at(-1)?.role === "user" ? messages : null;
+}
+
+// The site chatbot: passes the visitor's conversation to the Pinecone
+// Assistant, which answers from the uploaded knowledge file. Nothing is stored.
+// Logs hold short labels only, never what the visitor typed.
+export async function POST(request: Request) {
+  if (!sameOrigin(request)) return reply({ ok: false, error: "forbidden" }, 403);
+  if (!request.headers.get("content-type")?.includes("application/json")) return reply({ ok: false, error: "invalid" }, 415);
+  if (rateLimited(request)) return reply({ ok: false, error: "too_many_requests" }, 429);
+
+  const text = await request.text();
+  if (text.length > MAX_BODY_BYTES) return reply({ ok: false, error: "invalid" }, 413);
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return reply({ ok: false, error: "invalid" }, 400);
+  }
+  const messages = readMessages(body);
+  if (!messages) return reply({ ok: false, error: "invalid" }, 400);
+
+  const apiKey = process.env.PINECONE_API_KEY;
+  const name = process.env.PINECONE_ASSISTANT_NAME;
+  if (!apiKey || !name) {
+    console.error("[chat] not_configured");
+    return reply({ ok: false, error: "unavailable" }, 503);
+  }
+
+  try {
+    const assistant = new Pinecone({ apiKey }).assistant({ name });
+    const response = await assistant.chat({ messages, temperature: 0.2 });
+    const answer = response.message?.content?.trim();
+    if (!answer) {
+      console.error("[chat] empty_answer");
+      return reply({ ok: false, error: "unavailable" }, 502);
+    }
+    return reply({ ok: true, answer }, 200);
+  } catch (error) {
+    const status = (error as { response?: { status?: number } }).response?.status;
+    console.error(`[chat] pinecone_failed${status ? ` status=${status}` : ""}`);
+    return reply({ ok: false, error: "unavailable" }, 502);
+  }
+}
