@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Montserrat, Noto_Sans_Devanagari } from "next/font/google";
+import { Suspense } from "react";
 import ChatWidget from "./ChatWidget";
 import "./globals.css";
 import "./concept-b.css";
@@ -31,7 +32,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${montserrat.variable} ${notoDeva.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
         {children}
-        <ChatWidget />
+        {/* ChatWidget reads the URL (to hide itself on /admin); with Cache
+            Components that needs a Suspense boundary or the build fails on
+            pages with dynamic params. */}
+        <Suspense fallback={null}>
+          <ChatWidget />
+        </Suspense>
       </body>
     </html>
   );
