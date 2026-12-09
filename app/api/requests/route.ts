@@ -5,7 +5,7 @@ import {
   getRecordType,
   NotConfiguredError,
 } from "@/lib/google-sheets";
-import { createRateLimiter, newId, reply, sameOrigin } from "@/lib/http";
+import { createRateLimiter, declaredTooLarge, newId, reply, sameOrigin } from "@/lib/http";
 import { saveRequestLanguage } from "@/lib/language-store";
 import { DEFAULT_LANGUAGE, parseLanguage, type LanguageCode } from "@/lib/language";
 import { getTranslationProvider, normalizeToEnglish, type TranslationStatus } from "@/lib/translation";
@@ -28,6 +28,7 @@ export async function POST(request: Request) {
     return reply({ ok: false, error: "too_many_requests" }, 429);
   }
 
+  if (declaredTooLarge(request, MAX_BODY_BYTES)) return reply({ ok: false, error: "invalid" }, 413);
   const text = await request.text();
   if (text.length > MAX_BODY_BYTES) {
     return reply({ ok: false, error: "invalid" }, 413);

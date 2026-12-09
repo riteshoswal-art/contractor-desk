@@ -53,7 +53,7 @@ export function securityHeaders(isDev: boolean): HeaderEntry[] {
   // Only for real (production) builds: tells browsers to use https for a year.
   // Browsers ignore it over plain http, so it is harmless on localhost.
   if (!isDev) {
-    headers.push({ key: "Strict-Transport-Security", value: "max-age=31536000" });
+    headers.push({ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" });
   }
   return headers;
 }

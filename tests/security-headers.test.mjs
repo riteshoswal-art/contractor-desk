@@ -26,7 +26,7 @@ test("production headers: all the basic ones are present", () => {
 });
 
 test("HTTPS header is sent in production only (development must stay plain http-friendly)", () => {
-  assert.match(valueOf(securityHeaders(false), "Strict-Transport-Security"), /^max-age=\d+$/);
+  assert.match(valueOf(securityHeaders(false), "Strict-Transport-Security"), /^max-age=\d+; includeSubDomains$/);
   assert.equal(valueOf(securityHeaders(true), "Strict-Transport-Security"), undefined);
 });
 

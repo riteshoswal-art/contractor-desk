@@ -1,5 +1,5 @@
 import { contactEnv, gmailMailer, saveContactMessage, sendContactEmails, validateContact } from "@/lib/contact-form";
-import { createRateLimiter, reply, sameOrigin } from "@/lib/http";
+import { createRateLimiter, declaredTooLarge, reply, sameOrigin } from "@/lib/http";
 
 const MAX_BODY_BYTES = 6_000;
 const rateLimited = createRateLimiter(5, 10 * 60 * 1000); // 5 per 10 minutes
@@ -12,6 +12,7 @@ export async function POST(request: Request) {
   if (!request.headers.get("content-type")?.includes("application/json")) return reply({ ok: false, error: "invalid" }, 415);
   if (rateLimited(request)) return reply({ ok: false, error: "too_many_requests" }, 429);
 
+  if (declaredTooLarge(request, MAX_BODY_BYTES)) return reply({ ok: false, error: "invalid" }, 413);
   const text = await request.text();
   if (text.length > MAX_BODY_BYTES) return reply({ ok: false, error: "invalid" }, 413);
   let body: unknown;

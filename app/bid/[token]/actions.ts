@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { submitBid, type SubmitBidResult } from "@/lib/bid-store";
 import { getContractorSheet, getRecordType } from "@/lib/google-sheets";
-import { createRateLimiter, newId } from "@/lib/http";
+import { clientIp, createRateLimiter, newId } from "@/lib/http";
 import { alertBuilder } from "@/lib/bid-alert";
 import { fixturesEnabled } from "@/lib/fixtures";
 import { linkBase } from "@/lib/links";
@@ -21,8 +21,7 @@ export type BidActionResult = SubmitBidResult | { ok: false; error: "too_many_re
 // it again on every call. Failures are logged as short labels only: never the
 // token, the price or the notes.
 export async function submitBidAction(token: unknown, input: unknown, language: unknown): Promise<BidActionResult> {
-  const forwarded = (await headers()).get("x-forwarded-for");
-  const caller = forwarded?.split(",")[0]?.trim() || "unknown";
+  const caller = clientIp(await headers());
   if (tooOften(caller)) return { ok: false, error: "too_many_requests" };
 
   let result: SubmitBidResult;

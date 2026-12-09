@@ -20,8 +20,12 @@ export function adminConfigured(): boolean {
   return config() !== null;
 }
 
-function sign(secret: string, expiry: string): string {
-  return createHmac("sha256", secret).update(`admin:${expiry}`).digest("base64url");
+// The signature also covers a fingerprint of the current password, so
+// changing ADMIN_PASSWORD (or the secret) logs out every existing session,
+// including a copied cookie.
+function sign(cfg: { password: string; secret: string }, expiry: string): string {
+  const fingerprint = createHash("sha256").update(`pw:${cfg.password}`).digest("base64url");
+  return createHmac("sha256", cfg.secret).update(`admin:${expiry}:${fingerprint}`).digest("base64url");
 }
 
 function digest(value: string): Buffer {
@@ -35,18 +39,18 @@ export function passwordMatches(input: string): boolean {
   return timingSafeEqual(digest(input), digest(cfg.password));
 }
 
-// The login cookie is marked Secure (sent only over https) on every host
-// except localhost, so a real deployment never sends it over plain http while
-// local testing on http://localhost still works.
-export async function createSession(host: string): Promise<void> {
+// The login cookie is marked Secure (sent only over https) in every
+// production build. That depends on the build, not on the Host header a
+// request claims, so a proxy cannot trick it. `next dev` on http://localhost
+// still works because development builds leave Secure off.
+export async function createSession(): Promise<void> {
   const cfg = config();
   if (!cfg) return;
-  const isLocal = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host);
   const expiry = String(Math.floor(Date.now() / 1000) + SESSION_SECONDS);
-  (await cookies()).set(COOKIE_NAME, `${expiry}.${sign(cfg.secret, expiry)}`, {
+  (await cookies()).set(COOKIE_NAME, `${expiry}.${sign(cfg, expiry)}`, {
     httpOnly: true,
     sameSite: "strict",
-    secure: !isLocal,
+    secure: process.env.NODE_ENV === "production",
     path: "/",
     maxAge: SESSION_SECONDS,
   });
@@ -70,7 +74,7 @@ export async function isAdmin(): Promise<boolean> {
   // prerendering a page. connection() waits for a real request first.
   await connection();
   if (Number(expiry) < Date.now() / 1000) return false;
-  const expected = Buffer.from(sign(cfg.secret, expiry));
+  const expected = Buffer.from(sign(cfg, expiry));
   const given = Buffer.from(signature);
   return expected.length === given.length && timingSafeEqual(expected, given);
 }

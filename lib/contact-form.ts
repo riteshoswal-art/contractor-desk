@@ -75,12 +75,15 @@ export function ownerEmail(values: ContactValues) {
   };
 }
 
-export function ackEmail(values: ContactValues) {
-  const first = values.name.split(" ")[0];
+// The acknowledgement goes to whatever address was typed into the form, so it
+// carries NO text the writer chose (no name, no message). Otherwise anyone
+// could make our Gmail send their own words (for example a phishing link) to a
+// stranger.
+export function ackEmail() {
   return {
     subject: "We got your message – Mera Karigar",
-    text: `Hi ${first},\n\nThanks for writing to Mera Karigar. We have received your message and will reply within 1–2 working days.\n\nYour message:\n${values.message}\n\nMera Karigar\nhttps://contractor-desk-nu.vercel.app\n`,
-    html: `<p>Hi ${escapeHtml(first)},</p><p>Thanks for writing to <b>Mera Karigar</b>. We have received your message and will reply within 1–2 working days.</p><p style="color:#6b6b6b">Your message:</p><blockquote style="white-space:pre-wrap;border-left:3px solid #F0542D;margin:0;padding-left:12px">${escapeHtml(values.message)}</blockquote><p>Mera Karigar<br><a href="https://contractor-desk-nu.vercel.app">contractor-desk-nu.vercel.app</a></p>`,
+    text: `Hello,\n\nThanks for writing to Mera Karigar. We have received your message and will reply within 1–2 working days.\n\nIf you did not send this message, you can ignore this email.\n\nMera Karigar\nhttps://contractor-desk-nu.vercel.app\n`,
+    html: `<p>Hello,</p><p>Thanks for writing to <b>Mera Karigar</b>. We have received your message and will reply within 1–2 working days.</p><p style="color:#6b6b6b">If you did not send this message, you can ignore this email.</p><p>Mera Karigar<br><a href="https://contractor-desk-nu.vercel.app">contractor-desk-nu.vercel.app</a></p>`,
   };
 }
 
@@ -95,7 +98,7 @@ export async function sendContactEmails(env: ContactEnv, values: ContactValues, 
   const from = `Mera Karigar <${env.gmailUser}>`;
   const [owner, ack] = await Promise.allSettled([
     mailer.sendMail({ from, to: env.notifyTo, replyTo: values.email, ...ownerEmail(values) }),
-    mailer.sendMail({ from, to: values.email, ...ackEmail(values) }),
+    mailer.sendMail({ from, to: values.email, ...ackEmail() }),
   ]);
   return { owner: owner.status === "fulfilled", ack: ack.status === "fulfilled" };
 }

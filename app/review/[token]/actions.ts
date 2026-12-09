@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { getContractorSheet, getRecordType } from "@/lib/google-sheets";
-import { createRateLimiter, newId } from "@/lib/http";
+import { clientIp, createRateLimiter, newId } from "@/lib/http";
 import { submitReview, type SubmitReviewResult } from "@/lib/review-store";
 
 // A speed bump against guessing links and against hammering the Sheet. (The
@@ -23,8 +23,7 @@ export async function submitReviewAction(
   input: unknown,
   language: unknown,
 ): Promise<ReviewActionResult> {
-  const forwarded = (await headers()).get("x-forwarded-for");
-  const caller = forwarded?.split(",")[0]?.trim() || "unknown";
+  const caller = clientIp(await headers());
   if (tooOften(caller)) return { ok: false, error: "too_many_requests" };
 
   try {

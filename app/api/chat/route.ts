@@ -1,11 +1,15 @@
 import { Pinecone } from "@pinecone-database/pinecone";
-import { createRateLimiter, reply, sameOrigin } from "@/lib/http";
+import { createRateLimiter, declaredTooLarge, reply, sameOrigin } from "@/lib/http";
 
-const MAX_BODY_BYTES = 60_000;
+const MAX_BODY_BYTES = 16_000;
 const MAX_MESSAGES = 12; // the last few turns are enough for follow-up questions
 const MAX_QUESTION_CHARS = 600; // what a visitor types
-const MAX_ANSWER_CHARS = 4_000; // earlier answers sent back as context
-const rateLimited = createRateLimiter(20, 10 * 60 * 1000); // 20 per 10 minutes
+const MAX_ANSWER_CHARS = 1_500; // earlier answers sent back as context (the browser trims to this)
+const MAX_TOTAL_CHARS = 8_000; // the whole conversation sent in one call
+const rateLimited = createRateLimiter(20, 10 * 60 * 1000); // 20 per 10 minutes, per visitor
+// Overall budget for all visitors together, per server instance, so nobody
+// can run up the Pinecone bill by spreading requests over many addresses.
+const overBudget = createRateLimiter(300, 60 * 60 * 1000); // 300 per hour
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 
@@ -21,6 +25,8 @@ function readMessages(body: unknown): ChatMessage[] | null {
     if (!text || text.length > (role === "user" ? MAX_QUESTION_CHARS : MAX_ANSWER_CHARS)) return null;
     messages.push({ role, content: text });
   }
+  const total = messages.reduce((n, m) => n + m.content.length, 0);
+  if (total > MAX_TOTAL_CHARS) return null;
   return messages.at(-1)?.role === "user" ? messages : null;
 }
 
@@ -32,6 +38,7 @@ export async function POST(request: Request) {
   if (!request.headers.get("content-type")?.includes("application/json")) return reply({ ok: false, error: "invalid" }, 415);
   if (rateLimited(request)) return reply({ ok: false, error: "too_many_requests" }, 429);
 
+  if (declaredTooLarge(request, MAX_BODY_BYTES)) return reply({ ok: false, error: "invalid" }, 413);
   const text = await request.text();
   if (text.length > MAX_BODY_BYTES) return reply({ ok: false, error: "invalid" }, 413);
   let body: unknown;
@@ -42,6 +49,10 @@ export async function POST(request: Request) {
   }
   const messages = readMessages(body);
   if (!messages) return reply({ ok: false, error: "invalid" }, 400);
+  if (overBudget("all-visitors")) {
+    console.error("[chat] hourly_budget_reached");
+    return reply({ ok: false, error: "too_many_requests" }, 429);
+  }
 
   // Trim stray spaces or quotes pasted into the hosting dashboard.
   const clean = (v: string | undefined) => v?.trim().replace(/^["']|["']$/g, "").trim();

@@ -70,8 +70,8 @@ export default function ChatWidget() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        // Earlier answers go back as context; the route accepts up to 4,000 characters each.
-        body: JSON.stringify({ messages: next.slice(-(HISTORY + 1)).map((m) => ({ ...m, content: m.content.slice(0, 4000) })) }),
+        // Earlier answers go back as context; the route accepts up to 1,500 characters each.
+        body: JSON.stringify({ messages: next.slice(-(HISTORY + 1)).map((m) => ({ ...m, content: m.content.slice(0, 1500) })) }),
       });
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; answer?: string; error?: string };
       if (res.ok && data.ok && data.answer) {

@@ -3,7 +3,9 @@
 // no public route can read bids. Pretend Sheet; synthetic data only.
 import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
+// Sessions are signed together with a fingerprint of the current admin password.
+const pwPrint = () => createHash("sha256").update(`pw:${process.env.ADMIN_PASSWORD}`).digest("base64url");
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createElement } from "react";
@@ -67,7 +69,7 @@ function world() {
 }
 
 const token = (expiry = String(Math.floor(Date.now() / 1000) + 3600)) =>
-  `${expiry}.${createHmac("sha256", SECRET).update(`admin:${expiry}`).digest("base64url")}`;
+  `${expiry}.${createHmac("sha256", SECRET).update(`admin:${expiry}:${pwPrint()}`).digest("base64url")}`;
 const asAdmin = () => setCookie("cd_admin", token());
 const redirectOf = async (fn) => {
   try { await fn(); } catch (error) { if (error?.redirectUrl) return error.redirectUrl; throw error; }

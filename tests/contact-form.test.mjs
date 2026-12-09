@@ -57,7 +57,16 @@ test("two emails: owner notification (reply-to the writer) and an acknowledgemen
   assert.equal(owner.replyTo, "neha@example.com");
   assert.match(owner.text, /Do you cover plumbers in Wakad\?/);
   assert.match(ack.subject, /We got your message/);
-  assert.match(ack.text, /^Hi Neha,/);
+  assert.match(ack.text, /^Hello,/);
+});
+
+test("the acknowledgement never repeats what the writer typed (no spam or phishing relay)", () => {
+  const v = { name: "Click http://evil.example now", email: "victim@b.co", message: "Your account is locked, log in at http://evil.example" };
+  const ack = ackEmail(v);
+  for (const part of [ack.subject, ack.text, ack.html]) {
+    assert.ok(!part.includes("evil.example"));
+    assert.ok(!part.includes("Click"));
+  }
 });
 
 test("one email failing does not stop the other", async () => {

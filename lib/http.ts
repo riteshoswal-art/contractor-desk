@@ -19,6 +19,27 @@ export function sameOrigin(request: Request): boolean {
   }
 }
 
+// The caller's address for rate limits. Prefers the headers the hosting
+// platform sets itself (Vercel overwrites these, so a visitor cannot fake
+// them), and only then the first X-Forwarded-For entry, which some other hosts
+// pass through from the visitor unchanged.
+export function clientIp(headers: Headers): string {
+  return (
+    headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    headers.get("x-real-ip")?.trim() ||
+    headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "unknown"
+  );
+}
+
+// Rejects a request whose declared size is over the limit before its body is
+// read. (Routes still check the real length afterwards, since the header can be
+// missing.)
+export function declaredTooLarge(request: Request, maxBytes: number): boolean {
+  const length = Number(request.headers.get("content-length") ?? 0);
+  return Number.isFinite(length) && length > maxBytes;
+}
+
 // Simple in-memory limiter, one counter per caller address. It slows down
 // casual abuse, but on Vercel each server instance keeps its own counts, so
 // treat it as a speed bump only. Addresses are never logged.
@@ -27,11 +48,7 @@ export function createRateLimiter(limit: number, windowMs: number) {
   // Accepts a Request, or a plain key (used by server actions, which have no
   // Request object).
   return function isLimited(source: Request | string): boolean {
-    const ip =
-      typeof source === "string"
-        ? source
-        : source.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-          "unknown";
+    const ip = typeof source === "string" ? source : clientIp(source.headers);
     const now = Date.now();
     if (hits.size > 1000) {
       for (const [key, value] of hits) {

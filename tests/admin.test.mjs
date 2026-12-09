@@ -3,7 +3,9 @@
 // below are made-up test values.
 import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
+// Sessions are signed together with a fingerprint of the current admin password.
+const pwPrint = () => createHash("sha256").update(`pw:${process.env.ADMIN_PASSWORD}`).digest("base64url");
 import {
   adminConfigured,
   createSession,
@@ -51,7 +53,7 @@ const redirectOf = async (fn) => {
   return null;
 };
 const token = (expiry, secret = SECRET) =>
-  `${expiry}.${createHmac("sha256", secret).update(`admin:${expiry}`).digest("base64url")}`;
+  `${expiry}.${createHmac("sha256", secret).update(`admin:${expiry}:${pwPrint()}`).digest("base64url")}`;
 const inOneHour = () => String(Math.floor(Date.now() / 1000) + 3600);
 const loginForm = (password) => {
   const form = new FormData();
@@ -126,13 +128,28 @@ test("the session check waits for a real request before reading the time", async
   }
 });
 
-test("the cookie is marked Secure everywhere except localhost", async () => {
-  for (const [host, secure] of [
-    ["localhost:3000", false], ["127.0.0.1:3000", false], ["[::1]:3000", false], ["localhost", false],
-    ["myapp.vercel.app", true], ["example.com", true], ["localhost.evil.com", true], ["", true],
-  ]) {
-    await createSession(host);
-    assert.equal(getCookieOptions(COOKIE).secure, secure, host);
+test("the cookie is marked Secure in every production build, whatever Host a request claims", async () => {
+  const before = process.env.NODE_ENV;
+  try {
+    for (const [env, secure] of [["production", true], ["development", false], ["test", false]]) {
+      process.env.NODE_ENV = env;
+      await createSession();
+      assert.equal(getCookieOptions(COOKIE).secure, secure, env);
+    }
+  } finally {
+    process.env.NODE_ENV = before;
+  }
+});
+
+test("changing the admin password logs out existing sessions", async () => {
+  const before = process.env.ADMIN_PASSWORD;
+  const old = token(inOneHour());
+  try {
+    process.env.ADMIN_PASSWORD = `${before}-changed`;
+    setCookie(COOKIE, old);
+    assert.equal(await isAdmin(), false);
+  } finally {
+    process.env.ADMIN_PASSWORD = before;
   }
 });
 

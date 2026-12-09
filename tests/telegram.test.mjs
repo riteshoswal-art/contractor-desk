@@ -3,7 +3,9 @@
 // records are made up (the fixture sheet).
 import test, { afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
+// Sessions are signed together with a fingerprint of the current admin password.
+const pwPrint = () => createHash("sha256").update(`pw:${process.env.ADMIN_PASSWORD}`).digest("base64url");
 import fs from "node:fs";
 import { buildFixtureSheet } from "../lib/fixtures.ts";
 import { linkBase } from "../lib/links.ts";
@@ -146,7 +148,7 @@ test("links use http on this computer and on a private network (so a phone on th
 
 // ============================ admin-only ============================
 const SECRET = "synthetic-secret-synthetic-secret-0123456789";
-const adminCookie = () => { const e = String(Math.floor(Date.now() / 1000) + 3600); return `${e}.${createHmac("sha256", SECRET).update(`admin:${e}`).digest("base64url")}`; };
+const adminCookie = () => { const e = String(Math.floor(Date.now() / 1000) + 3600); return `${e}.${createHmac("sha256", SECRET).update(`admin:${e}:${pwPrint()}`).digest("base64url")}`; };
 const redirectOf = async (fn) => { try { await fn(); } catch (error) { if (error?.redirectUrl) return error.redirectUrl; throw error; } return null; };
 
 afterEach(() => {

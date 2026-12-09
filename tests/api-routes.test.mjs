@@ -11,7 +11,9 @@ import * as extractRoute from "../app/api/requests/extract/route.ts";
 import { setContractorSheetForTests } from "../lib/google-sheets.ts";
 import { CONSENT_TEXT, CONSENT_VERSION, CONTRACTOR_HEADERS } from "../lib/registration.ts";
 import { REQUEST_CONSENT_VERSION, REQUEST_HEADERS } from "../lib/request.ts";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
+// Sessions are signed together with a fingerprint of the current admin password.
+const pwPrint = () => createHash("sha256").update(`pw:${process.env.ADMIN_PASSWORD}`).digest("base64url");
 import { captureErrors, jsonRequest, makeSheet, startFakeGemini } from "./helpers/fakes.mjs";
 import { resetRequestState, setCookie } from "./stubs/next-headers.mjs";
 
@@ -285,7 +287,7 @@ const loginAsAdmin = () => {
   process.env.ADMIN_PASSWORD = "synthetic-test-password";
   process.env.ADMIN_SESSION_SECRET = ADMIN_SECRET;
   const expiry = String(Math.floor(Date.now() / 1000) + 3600);
-  const signature = createHmac("sha256", ADMIN_SECRET).update(`admin:${expiry}`).digest("base64url");
+  const signature = createHmac("sha256", ADMIN_SECRET).update(`admin:${expiry}:${pwPrint()}`).digest("base64url");
   setCookie("cd_admin", `${expiry}.${signature}`);
 };
 const geminiKeyOnly = () => {

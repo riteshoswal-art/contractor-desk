@@ -3,7 +3,9 @@
 // All records are made up (the fixture sheet plus synthetic registrations).
 import test, { afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
+// Sessions are signed together with a fingerprint of the current admin password.
+const pwPrint = () => createHash("sha256").update(`pw:${process.env.ADMIN_PASSWORD}`).digest("base64url");
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -336,7 +338,7 @@ test("the ticket view refreshes itself by READING only, and never sends anything
 });
 
 // ============================ builder actions are admin-only ============================
-const adminCookie = () => { const e = String(Math.floor(Date.now() / 1000) + 3600); return `${e}.${createHmac("sha256", SECRET).update(`admin:${e}`).digest("base64url")}`; };
+const adminCookie = () => { const e = String(Math.floor(Date.now() / 1000) + 3600); return `${e}.${createHmac("sha256", SECRET).update(`admin:${e}:${pwPrint()}`).digest("base64url")}`; };
 const redirectOf = async (fn) => { try { await fn(); } catch (error) { if (error?.redirectUrl) return error.redirectUrl; throw error; } return null; };
 
 test("every Builder Demo action needs the admin login; a ticket uses the normal request rules and needs a start date", async () => {

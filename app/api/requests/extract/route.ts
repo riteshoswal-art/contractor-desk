@@ -2,7 +2,7 @@ import { isAdmin } from "@/lib/admin-auth";
 import { decideRequestReading } from "@/lib/ai-policy";
 import { extractRequestFields, GeminiNotConfiguredError } from "@/lib/gemini";
 import { getRecordType, httpStatusOf } from "@/lib/google-sheets";
-import { createRateLimiter, reply, sameOrigin } from "@/lib/http";
+import { createRateLimiter, declaredTooLarge, reply, sameOrigin } from "@/lib/http";
 import { DESCRIPTION_MAX, DESCRIPTION_MIN } from "@/lib/request";
 import { cleanText, todayInIndia } from "@/lib/registration";
 
@@ -25,6 +25,7 @@ export async function POST(request: Request) {
     return reply({ ok: false, error: "too_many_requests" }, 429);
   }
 
+  if (declaredTooLarge(request, MAX_BODY_BYTES)) return reply({ ok: false, error: "invalid" }, 413);
   const text = await request.text();
   if (text.length > MAX_BODY_BYTES) {
     return reply({ ok: false, error: "invalid" }, 413);
