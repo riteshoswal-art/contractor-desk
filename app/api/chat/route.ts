@@ -11,6 +11,9 @@ const rateLimited = createRateLimiter(20, 10 * 60 * 1000); // 20 per 10 minutes,
 // can run up the Pinecone bill by spreading requests over many addresses.
 const overBudget = createRateLimiter(300, 60 * 60 * 1000); // 300 per hour
 
+const PUBLIC_FILES = { audience: { $eq: "public" } };
+const REFUSAL = "I can only answer questions about how Mera Karigar works. For anything else, please use the Contact us form.";
+
 type ChatMessage = { role: "user" | "assistant"; content: string };
 
 function readMessages(body: unknown): ChatMessage[] | null {
@@ -65,7 +68,10 @@ export async function POST(request: Request) {
 
   try {
     const assistant = new Pinecone({ apiKey }).assistant({ name });
-    const response = await assistant.chat({ messages, temperature: 0.2 });
+    // Only files labelled audience=public may be used for answers. The same
+    // assistant also holds internal documents (pitch deck, plans) that must
+    // never reach website visitors. scripts/upload-knowledge.mjs sets the label.
+    const response = await assistant.chat({ messages, temperature: 0.2, filter: PUBLIC_FILES });
     const answer = response.message?.content?.trim();
     if (!answer) {
       console.error("[chat] empty_answer");
@@ -73,6 +79,12 @@ export async function POST(request: Request) {
     }
     return reply({ ok: true, answer }, 200);
   } catch (error) {
+    // Pinecone's own safety filter blocked the question (for example a
+    // jailbreak attempt): answer with a polite refusal, not "unavailable".
+    if (/content_filter|jailbreak|ResponsibleAIPolicy/i.test(error instanceof Error ? error.message : "")) {
+      console.error("[chat] blocked_by_safety_filter");
+      return reply({ ok: true, answer: REFUSAL }, 200);
+    }
     // The error's class name (e.g. PineconeAuthorizationError) says what went
     // wrong without logging the key or what the visitor typed.
     const kind = error instanceof Error ? error.name : "unknown";

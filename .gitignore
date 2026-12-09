@@ -54,3 +54,10 @@ next-env.d.ts
 
 # local live-demo data (made-up records and Telegram demo links); never commit
 /.demo-data/
+
+# Chatbot evaluation output and reports: answers can quote internal documents.
+# Keep them on this computer only (this repository is public).
+eval/results/
+eval/analysis.html
+eval/*.log
+reports/

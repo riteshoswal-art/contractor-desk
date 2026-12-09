@@ -11,7 +11,8 @@
     "demo": "node scripts/demo.mjs",
     "demo:reset": "node scripts/demo-reset.mjs",
     "test": "node --import ./tests/register.mjs --test \"tests/**/*.test.mjs\"",
-    "chatbot:upload": "node scripts/upload-knowledge.mjs"
+    "chatbot:upload": "node scripts/upload-knowledge.mjs",
+    "chatbot:eval": "node scripts/eval-chatbot.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.30.0",
