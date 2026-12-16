@@ -1,4 +1,5 @@
 import { Pinecone } from "@pinecone-database/pinecone";
+import { answerWithGemini, CHAT_REFUSAL as REFUSAL, chatFallbackEnabled, type ChatMessage } from "@/lib/chat-fallback";
 import { createRateLimiter, declaredTooLarge, reply, sameOrigin } from "@/lib/http";
 
 const MAX_BODY_BYTES = 16_000;
@@ -12,9 +13,6 @@ const rateLimited = createRateLimiter(20, 10 * 60 * 1000); // 20 per 10 minutes,
 const overBudget = createRateLimiter(300, 60 * 60 * 1000); // 300 per hour
 
 const PUBLIC_FILES = { audience: { $eq: "public" } };
-const REFUSAL = "I can only answer questions about how Mera Karigar works. For anything else, please use the Contact us form.";
-
-type ChatMessage = { role: "user" | "assistant"; content: string };
 
 function readMessages(body: unknown): ChatMessage[] | null {
   const list = (body as { messages?: unknown })?.messages;
@@ -63,7 +61,7 @@ export async function POST(request: Request) {
   const name = clean(process.env.PINECONE_ASSISTANT_NAME);
   if (!apiKey || !name) {
     console.error("[chat] not_configured");
-    return reply({ ok: false, error: "unavailable" }, 503);
+    return backupAnswer(messages, 503);
   }
 
   try {
@@ -75,7 +73,7 @@ export async function POST(request: Request) {
     const answer = response.message?.content?.trim();
     if (!answer) {
       console.error("[chat] empty_answer");
-      return reply({ ok: false, error: "unavailable" }, 502);
+      return backupAnswer(messages, 502);
     }
     return reply({ ok: true, answer }, 200);
   } catch (error) {
@@ -89,6 +87,24 @@ export async function POST(request: Request) {
     // wrong without logging the key or what the visitor typed.
     const kind = error instanceof Error ? error.name : "unknown";
     console.error(`[chat] pinecone_failed kind=${kind}`);
+    return backupAnswer(messages, 502);
+  }
+}
+
+// When Pinecone can't answer (its monthly limit is used up, it is down, or it
+// isn't configured), Gemini answers from the same public guide, if the server
+// allows it (CHAT_FALLBACK=gemini, see lib/chat-fallback.ts).
+async function backupAnswer(messages: ChatMessage[], failedStatus: number) {
+  if (!chatFallbackEnabled()) return reply({ ok: false, error: "unavailable" }, failedStatus);
+  try {
+    const answer = await answerWithGemini(messages);
+    console.info("[chat] answered_by_backup");
+    return reply({ ok: true, answer }, 200);
+  } catch (error) {
+    // Class name and HTTP status only: never the message, which can echo input.
+    const kind = error instanceof Error ? error.name : "unknown";
+    const status = (error as { status?: unknown })?.status;
+    console.error(`[chat] backup_failed kind=${kind}${typeof status === "number" ? ` status=${status}` : ""}`);
     return reply({ ok: false, error: "unavailable" }, 502);
   }
 }

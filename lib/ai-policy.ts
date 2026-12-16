@@ -15,6 +15,11 @@
 //     locality, start date and duration (never names, phones or notes).
 // Everything else keeps working without Gemini: manual entry for requests, and
 // the fixed template for messages.
+//
+// One exception, chosen by the founder in December 2026: the site chatbot's
+// backup (lib/chat-fallback.ts, switched on by CHAT_FALLBACK=gemini) sends
+// visitors' chat questions, with phone numbers and emails removed, to Gemini
+// when Pinecone cannot answer. It never sends any stored records.
 
 import type { RecordType } from "./registration";
 

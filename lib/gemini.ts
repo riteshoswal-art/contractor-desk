@@ -28,7 +28,7 @@ Rules:
 - duration_days: the expected length of the work as a whole number of days (convert weeks and months: 1 week = 7 days, 1 month = 30 days). Use 0 if it is not stated.
 - notes: a short neutral summary (under 300 characters) of any other useful details, such as scope, reason for the disruption or urgency. Do not include phone numbers, email addresses or personal names.`;
 
-function createClient(): GoogleGenAI {
+export function createGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new GeminiNotConfiguredError();
   return new GoogleGenAI({ apiKey, httpOptions: { timeout: 20_000 } });
@@ -45,7 +45,7 @@ export async function extractRequestFields(
   description: string,
   today: string,
 ): Promise<ExtractionResult> {
-  const ai = createClient();
+  const ai = createGeminiClient();
   const response = await ai.models.generateContent({
     model: modelName(),
     contents: `Current date in India: ${today}\n\nDeveloper's message:\n"""\n${redactContacts(description)}\n"""`,
@@ -88,7 +88,7 @@ const DRAFT_SCHEMA = {
 export async function draftContractorMessage(
   facts: MessageFacts,
 ): Promise<unknown> {
-  const ai = createClient();
+  const ai = createGeminiClient();
   const d = describeFacts(facts);
   const lines = [
     `trade: ${d.trade}`,

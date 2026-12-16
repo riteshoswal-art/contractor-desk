@@ -12,6 +12,10 @@ const nextConfig: NextConfig = {
       ? process.env.CONTRACTOR_DESK_DEV_ORIGINS.split(",").filter((h) => /^\d{1,3}(\.\d{1,3}){3}$/.test(h))
       : undefined,
   partialPrefetching: true,
+  // The chatbot's Gemini backup reads the public guide at run time (lib/chat-fallback.ts).
+  outputFileTracingIncludes: {
+    "/api/chat": ["./knowledge/mera-karigar-guide.md"],
+  },
   turbopack: {
     rules: {
       "*.css": {
