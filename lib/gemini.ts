@@ -29,7 +29,11 @@ Rules:
 - notes: a short neutral summary (under 300 characters) of any other useful details, such as scope, reason for the disruption or urgency. Do not include phone numbers, email addresses or personal names.`;
 
 export function createGeminiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  // Trim stray spaces, quotes or a pasted "GEMINI_API_KEY=" from the dashboard.
+  const apiKey = process.env.GEMINI_API_KEY?.trim()
+    .replace(/^GEMINI_API_KEY\s*=\s*/i, "")
+    .replace(/^["']|["']$/g, "")
+    .trim();
   if (!apiKey) throw new GeminiNotConfiguredError();
   return new GoogleGenAI({ apiKey, httpOptions: { timeout: 20_000 } });
 }

@@ -95,7 +95,10 @@ export async function POST(request: Request) {
 // isn't configured), Gemini answers from the same public guide, if the server
 // allows it (CHAT_FALLBACK=gemini, see lib/chat-fallback.ts).
 async function backupAnswer(messages: ChatMessage[], failedStatus: number) {
-  if (!chatFallbackEnabled()) return reply({ ok: false, error: "unavailable" }, failedStatus);
+  if (!chatFallbackEnabled()) {
+    console.error("[chat] backup_off");
+    return reply({ ok: false, error: "unavailable" }, failedStatus);
+  }
   try {
     const answer = await answerWithGemini(messages);
     console.info("[chat] answered_by_backup");

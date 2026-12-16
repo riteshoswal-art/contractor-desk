@@ -36,8 +36,16 @@ function loadGuide(): string {
   return guide;
 }
 
+// Forgiving about how the value was pasted into the hosting dashboard:
+// `gemini`, ` "gemini" ` and `CHAT_FALLBACK=gemini` all switch it on.
 export function chatFallbackEnabled(): boolean {
-  return (process.env.CHAT_FALLBACK ?? "").trim().toLowerCase() === "gemini";
+  const value = (process.env.CHAT_FALLBACK ?? "")
+    .trim()
+    .replace(/^CHAT_FALLBACK\s*=\s*/i, "")
+    .replace(/^["']|["']$/g, "")
+    .trim()
+    .toLowerCase();
+  return value === "gemini";
 }
 
 // Gemini wants the conversation to start with the visitor, so any greeting or

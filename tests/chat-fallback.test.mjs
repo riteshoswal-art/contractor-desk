@@ -55,8 +55,21 @@ test("chat backup is off unless CHAT_FALLBACK=gemini: no Gemini call, unavailabl
     assert.deepEqual(await res.json(), { ok: false, error: "unavailable" });
   }
   assert.equal(captured.length, 0);
-  process.env.CHAT_FALLBACK = " Gemini ";
-  assert.equal(F.chatFallbackEnabled(), true);
+  for (const pasted of [" Gemini ", '"gemini"', "'gemini'", "CHAT_FALLBACK=gemini", ' CHAT_FALLBACK = "gemini" ']) {
+    process.env.CHAT_FALLBACK = pasted;
+    assert.equal(F.chatFallbackEnabled(), true, pasted);
+  }
+});
+
+test("chat backup works when the Gemini key was pasted with quotes", async () => {
+  const key = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = ' "GEMINI_API_KEY=fake-key-for-test" ';
+  const errors = captureErrors();
+  const res = await ask([{ role: "user", content: "Is it free for builders?" }]);
+  errors.restore();
+  process.env.GEMINI_API_KEY = key;
+  assert.equal(res.status, 200);
+  assert.equal(captured.length, 1);
 });
 
 test("chat backup answers from the public guide when Pinecone can't", async () => {
